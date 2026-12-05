@@ -156,3 +156,67 @@ test('diagnose is slash-only, admin-only, private and uses the configured provid
 test('voice panel falls back to an embed and stop button when attachments are denied', async () => {
   await mockCommand(async f=>{await cmd.execute(f.i);assert.equal(f.getStarted(),1);assert.match(JSON.stringify(f.getResult()),/Voice AI Ready/);assert.equal(f.published.length,3);assert.ok(f.published[1].files);assert.equal(f.published[2].files,undefined);assert.match(JSON.stringify(f.published[2]),/Stop listening/);},{rejectImage:true});
 });
+
+test('default Groq model uses supported GPT-OSS parameters and never speaks reasoning', async () => {
+  const local = api.configuration({ GROQ_API_KEY:'test', ELEVENLABS_API_KEY:'test', ELEVENLABS_VOICE_ID:'Voice123' });
+  assert.equal(local.chatModel, 'openai/gpt-oss-120b');
+  const original = global.fetch; let request;
+  try {
+    global.fetch = async (_url, opts) => { request = JSON.parse(opts.body); return Response.json({ choices:[{ message:{ reasoning:'private reasoning', content:'नमस्ते! मैं ठीक हूँ।' } }] }); };
+    const result = await api.respond(local, 'कैसे हो?', []);
+    assert.equal(result, 'नमस्ते! मैं ठीक हूँ।');
+    assert.equal(request.model,'openai/gpt-oss-120b'); assert.equal(request.reasoning_effort,'low'); assert.equal(request.include_reasoning,false); assert.equal(request.max_completion_tokens,1024); assert.equal(request.reasoning_format,undefined);
+  } finally { global.fetch = original; }
+});
+
+test('legacy override retries once after HTTP 404 and remembers successful replacement only in memory', async () => {
+  const original = global.fetch;
+  for (const model of ['llama-3.3-70b-versatile', 'llama-3.1-8b-instant']) {
+    const local = api.configuration({ GROQ_API_KEY:'test', ELEVENLABS_API_KEY:'test', ELEVENLABS_VOICE_ID:'Voice123', GROQ_CHAT_MODEL:model });
+    const requests=[];
+    try {
+      global.fetch=async(_url,opts)=>{const body=JSON.parse(opts.body);requests.push(body);return body.model===model?new Response('secret provider response',{status:404}):Response.json({choices:[{message:{content:'ठीक हूँ'}}]});};
+      assert.equal(await api.respond(local,'हाय',[]),'ठीक हूँ');
+      assert.deepEqual(requests.map(r=>r.model),[model,'openai/gpt-oss-120b']);
+      assert.equal(requests[0].reasoning_effort,undefined);assert.equal(requests[1].reasoning_effort,'low');
+      assert.equal(local.chatModel,'openai/gpt-oss-120b');await api.respond(local,'फिर से',[]);assert.equal(requests.length,3);assert.equal(requests[2].model,'openai/gpt-oss-120b');
+    } finally {global.fetch=original;}
+  }
+});
+
+test('no fallback for other models or auth, rate limit and network failures; failed fallback retains override', async () => {
+  const original=global.fetch;
+  for (const [model,status,expected] of [['llama-3.3-70b-versatile',401,1],['llama-3.3-70b-versatile',403,1],['llama-3.3-70b-versatile',429,1],['llama-3.3-70b-versatile',400,1],['custom-model',404,1],['openai/gpt-oss-120b',404,1],['llama-3.3-70b-versatile',404,2]]) {
+    const cfg2=api.configuration({GROQ_API_KEY:'test',ELEVENLABS_API_KEY:'test',ELEVENLABS_VOICE_ID:'Voice123',GROQ_CHAT_MODEL:model});let calls=0;
+    try {global.fetch=async()=>{calls++;return new Response('PRIVATE RESPONSE', {status});};await assert.rejects(api.respond(cfg2,'hi',[]),e=>e instanceof api.ProviderError && e.status===status && !e.message.includes('PRIVATE'));assert.equal(calls,expected);assert.equal(cfg2.chatModel,model);}
+    finally {global.fetch=original;}
+  }
+  let calls=0;const local=api.configuration({GROQ_API_KEY:'test',ELEVENLABS_API_KEY:'test',ELEVENLABS_VOICE_ID:'Voice123',GROQ_CHAT_MODEL:'llama-3.3-70b-versatile'});
+  try {global.fetch=async()=>{calls++;throw Error('network-secret');};await assert.rejects(api.respond(local,'hi',[]),e=>e.kind==='network'&&!e.message.includes('network-secret'));assert.equal(calls,1);}finally{global.fetch=original;}
+});
+
+test('an aborted legacy request does not start a fallback', async () => {
+  const original=global.fetch, controller=new AbortController(), local=api.configuration({GROQ_API_KEY:'test',ELEVENLABS_API_KEY:'test',ELEVENLABS_VOICE_ID:'Voice123',GROQ_CHAT_MODEL:'llama-3.3-70b-versatile'});let calls=0;
+  try {global.fetch=async()=>{calls++;controller.abort();return new Response('',{status:404});};await assert.rejects(api.respond(local,'hi',[],controller.signal));assert.equal(calls,1);}finally{global.fetch=original;}
+});
+
+test('GPT-OSS 20B and custom chat model overrides use compatible request parameters', async () => {
+  const original=global.fetch;
+  try {
+    for (const model of ['openai/gpt-oss-20b', 'custom-model']) {
+      let body;global.fetch=async(_url,opts)=>{body=JSON.parse(opts.body);return Response.json({choices:[{message:{content:'hello'}}]});};
+      const cfg2=api.configuration({GROQ_API_KEY:'test',ELEVENLABS_API_KEY:'test',ELEVENLABS_VOICE_ID:'Voice123',GROQ_CHAT_MODEL:model});
+      await api.respond(cfg2,'hi',[]);assert.equal(body.model,model);
+      if(model==='openai/gpt-oss-20b'){assert.equal(body.reasoning_effort,'low');assert.equal(body.include_reasoning,false);assert.equal(body.max_completion_tokens,1024);assert.equal(body.max_tokens,undefined);}
+      else {assert.equal(body.max_tokens,160);assert.equal(body.max_completion_tokens,undefined);assert.equal(body.reasoning_effort,undefined);assert.equal(body.include_reasoning,undefined);}
+    }
+  } finally {global.fetch=original;}
+});
+
+test('404 diagnostic hints distinguish Groq chat from ElevenLabs speech', () => {
+  const {explain}=require('../utils/voice-ai-diagnostics');
+  const e=new api.ProviderError('http',404);
+  const chat=JSON.stringify(explain('chat',e));const speech=JSON.stringify(explain('speech',e));
+  assert.match(chat,/GROQ_CHAT_MODEL/);assert.doesNotMatch(chat,/voice ID/);
+  assert.match(speech,/voice ID/);assert.doesNotMatch(speech,/GROQ_CHAT_MODEL/);
+});

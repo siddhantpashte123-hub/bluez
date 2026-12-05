@@ -12,7 +12,9 @@ function explain(stage, error) {
   let hint;
   if (status === 401) hint = 'API key was rejected. Recheck this provider’s key and restart the bot.';
   else if (status === 403) hint = 'Provider denied access. Check key permissions, account access and billing.';
-  else if (status === 404) hint = 'Endpoint, model or voice was not found. Check the configured model and voice ID.';
+  else if (status === 404 && stage === 'chat') hint = 'Groq chat model was not found or is unavailable for this account. Check the GROQ_CHAT_MODEL override and Groq model access.';
+  else if (status === 404 && stage === 'speech') hint = 'ElevenLabs voice or model was not found. Check the voice ID and account access.';
+  else if (status === 404) hint = 'Provider endpoint or model was not found. Check the provider model configuration.';
   else if (status === 429) hint = 'Rate limit or quota reached. Check your provider account and try again later.';
   else if (status === 400 || status === 422) hint = 'Provider rejected the request. Check model/voice availability and account settings.';
   else if (status && status >= 500) hint = 'Provider service error. Try again later.';
