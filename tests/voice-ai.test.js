@@ -220,3 +220,23 @@ test('404 diagnostic hints distinguish Groq chat from ElevenLabs speech', () => 
   assert.match(chat,/GROQ_CHAT_MODEL/);assert.doesNotMatch(chat,/voice ID/);
   assert.match(speech,/voice ID/);assert.doesNotMatch(speech,/GROQ_CHAT_MODEL/);
 });
+
+
+test('voice prompt guides a feminine Hindi greeting without forcing a canned answer for follow-ups', async () => {
+  const original = global.fetch, messages = [];
+  try {
+    global.fetch = async (_url, options) => {
+      messages.push(JSON.parse(options.body).messages);
+      return Response.json({ choices: [{ message: { content: messages.length === 1 ? 'Hi! Main aapki kya madad kar sakti hoon?' : 'Mumbai Maharashtra mein hai.' } }] });
+    };
+    const greeting = await api.respond(cfg, 'hello hello', []);
+    const reply = await api.respond(cfg, 'Mumbai kahan hai?', [{ role: 'user', content: 'hello hello' }, { role: 'assistant', content: greeting }]);
+    const instructions = messages[0][0].content;
+    assert.match(instructions, /Hindi or Hinglish/); assert.match(instructions, /feminine forms/);
+    assert.match(instructions, /Main aapki kya madad kar sakti hoon/); assert.match(instructions, /not a fixed script/);
+    assert.match(instructions, /Never claim to execute Discord commands or take external actions/);
+    assert.equal(messages[0].at(-1).content, 'hello hello');
+    assert.deepEqual(messages[1].slice(1), [{ role: 'user', content: 'hello hello' }, { role: 'assistant', content: greeting }, { role: 'user', content: 'Mumbai kahan hai?' }]);
+    assert.equal(reply, 'Mumbai Maharashtra mein hai.');
+  } finally { global.fetch = original; }
+});
