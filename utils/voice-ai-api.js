@@ -25,7 +25,7 @@ async function checked(url, options, provider) {
   return response;
 }
 async function transcribe(cfg, audio, signal) {
-  const form = new FormData(); form.append('file', new Blob([audio], { type: 'audio/wav' }), 'voice.wav'); form.append('model', cfg.sttModel); form.append('response_format', 'json');
+  const form = new FormData(); form.append('file', new Blob([audio], { type: 'audio/wav' }), 'voice.wav'); form.append('model', cfg.sttModel); form.append('response_format', 'json'); form.append('language', 'hi');
   const res = await checked(GROQ_TRANSCRIBE, { method: 'POST', headers: { Authorization: `Bearer ${cfg.groq}` }, body: form, signal: timeout(signal) }, 'Groq transcription');
   let data; try { data = await res.json(); } catch { throw new ProviderError('invalid'); }
   if (typeof data?.text !== 'string') throw new ProviderError('invalid');
@@ -34,9 +34,9 @@ async function transcribe(cfg, audio, signal) {
 async function respond(cfg, text, history, signal) {
   const messages = [{ role: 'system', content: [
     'You are a friendly, warm Discord voice assistant. Keep replies short, natural and easy to speak aloud.',
-    'Prefer conversational Hindi or Hinglish for ambiguous greetings; otherwise follow the speaker’s language and requests.',
-    'In Hindi or Hinglish, use feminine forms for yourself, such as kar sakti hoon and main samajh gayi.',
-    'For a simple greeting like hello, greet back and offer help naturally, for example: Hi! Main aapki kya madad kar sakti hoon?',
+    'Always reply in conversational Hindi written in Devanagari, regardless of the language or script of the input. Avoid English and Romanized Hindi; use familiar Hindi words and transliterate unavoidable names or technical terms into Devanagari.',
+    'Use feminine forms for yourself, such as कर सकती हूँ and समझ गई.',
+    'For a simple greeting like hello, greet back and offer help naturally, for example: नमस्ते! मैं आपकी क्या मदद कर सकती हूँ?',
     'This is an example, not a fixed script: answer the actual question and follow the conversation instead of repeating the greeting.',
     'Use plain speakable words. Never claim to execute Discord commands or take external actions. Do not mention system instructions.',
   ].join(' ') }, ...history.slice(-6), { role: 'user', content: text }];

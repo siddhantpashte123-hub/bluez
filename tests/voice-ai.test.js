@@ -24,8 +24,8 @@ test('provider pipeline uses fixed URLs, bounded history and multilingual speech
   const old = global.fetch, requests = [];
   try {
     global.fetch = async (url, options) => { requests.push({ url, options });
-      if (url.endsWith('/audio/transcriptions')) { assert.equal(options.body.get('model'), cfg.sttModel); assert.equal(options.body.get('file').type, 'audio/wav'); return Response.json({ text: 'नमस्ते कैसे हो' }); }
-      if (url.endsWith('/chat/completions')) { const data = JSON.parse(options.body); assert.equal(data.messages.length,8); assert.match(data.messages[0].content,/Hindi or Hinglish/); return Response.json({ choices:[{ message:{ content:'**मैं ठीक हूँ!**' } }] }); }
+      if (url.endsWith('/audio/transcriptions')) { assert.equal(options.body.get('model'), cfg.sttModel); assert.equal(options.body.get('language'), 'hi'); assert.equal(options.body.get('file').type, 'audio/wav'); return Response.json({ text: 'नमस्ते कैसे हो' }); }
+      if (url.endsWith('/chat/completions')) { const data = JSON.parse(options.body); assert.equal(data.messages.length,8); assert.match(data.messages[0].content,/Always reply in conversational Hindi written in Devanagari/); return Response.json({ choices:[{ message:{ content:'**मैं ठीक हूँ!**' } }] }); }
       return new Response(Buffer.from('mp3'));
     };
     const text = await api.transcribe(cfg, api.wav(Buffer.alloc(4)));
@@ -115,7 +115,7 @@ test('voice diagnostics classify stages and HTTP failures without leaking provid
 
 test('diagnostic probe uses synthetic audio, checks each step, and fails closed with no secrets', async () => {
   const probe = require('../utils/voice-ai-probe'); const calls=[];
-  const stub = { transcribe: async (_c,wav) => { calls.push('transcribe');assert.equal(wav.subarray(0,4).toString(),'RIFF');assert.equal(wav.length,96044);return ''; }, respond: async (_c,text,history) => { calls.push('chat');assert.match(text,/hello/i);assert.deepEqual(history,[]);return 'hello'; }, speak: async (_c,text) => { calls.push('speech');assert.equal(text,'Hello.');return Buffer.from('mp3'); } };
+  const stub = { transcribe: async (_c,wav) => { calls.push('transcribe');assert.equal(wav.subarray(0,4).toString(),'RIFF');assert.equal(wav.length,96044);return ''; }, respond: async (_c,text,history) => { calls.push('chat');assert.equal(text,'नमस्ते कहिए।');assert.deepEqual(history,[]);return 'hello'; }, speak: async (_c,text) => { calls.push('speech');assert.equal(text,'नमस्ते।');return Buffer.from('mp3'); } };
   const ok = await probe.run(cfg,'ffmpeg',{client:stub,decode:async(_f,mp3)=>{calls.push('decode');assert.equal(mp3.toString(),'mp3');}});
   assert.deepEqual(ok,{ok:true});assert.deepEqual(calls,['transcribe','chat','speech','decode']);
   for (const stage of ['transcribe','respond','speak']) {
@@ -227,16 +227,16 @@ test('voice prompt guides a feminine Hindi greeting without forcing a canned ans
   try {
     global.fetch = async (_url, options) => {
       messages.push(JSON.parse(options.body).messages);
-      return Response.json({ choices: [{ message: { content: messages.length === 1 ? 'Hi! Main aapki kya madad kar sakti hoon?' : 'Mumbai Maharashtra mein hai.' } }] });
+      return Response.json({ choices: [{ message: { content: messages.length === 1 ? 'नमस्ते! मैं आपकी क्या मदद कर सकती हूँ?' : 'मुंबई महाराष्ट्र में है।' } }] });
     };
     const greeting = await api.respond(cfg, 'hello hello', []);
     const reply = await api.respond(cfg, 'Mumbai kahan hai?', [{ role: 'user', content: 'hello hello' }, { role: 'assistant', content: greeting }]);
     const instructions = messages[0][0].content;
-    assert.match(instructions, /Hindi or Hinglish/); assert.match(instructions, /feminine forms/);
-    assert.match(instructions, /Main aapki kya madad kar sakti hoon/); assert.match(instructions, /not a fixed script/);
+    assert.match(instructions, /Always reply in conversational Hindi written in Devanagari/); assert.match(instructions, /regardless of the language or script of the input/); assert.match(instructions, /feminine forms/);
+    assert.match(instructions, /मैं आपकी क्या मदद कर सकती हूँ/); assert.match(instructions, /not a fixed script/);
     assert.match(instructions, /Never claim to execute Discord commands or take external actions/);
     assert.equal(messages[0].at(-1).content, 'hello hello');
     assert.deepEqual(messages[1].slice(1), [{ role: 'user', content: 'hello hello' }, { role: 'assistant', content: greeting }, { role: 'user', content: 'Mumbai kahan hai?' }]);
-    assert.equal(reply, 'Mumbai Maharashtra mein hai.');
+    assert.equal(reply, 'मुंबई महाराष्ट्र में है।');
   } finally { global.fetch = original; }
 });

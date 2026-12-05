@@ -23,8 +23,8 @@ async function run(cfg, ffmpeg, { client = api, decode = verifyAudio } = {}) {
   let stage = 'transcription';
   try {
     await client.transcribe(cfg, testWav());
-    stage = 'chat'; await client.respond(cfg, 'Reply with the word hello.', []);
-    stage = 'speech'; const mp3 = await client.speak(cfg, 'Hello.');
+    stage = 'chat'; await client.respond(cfg, 'नमस्ते कहिए।', []);
+    stage = 'speech'; const mp3 = await client.speak(cfg, 'नमस्ते।');
     stage = 'playback'; await decode(ffmpeg, mp3);
     return { ok: true };
   } catch (err) { return { ok: false, details: explain(stage, err) }; }
