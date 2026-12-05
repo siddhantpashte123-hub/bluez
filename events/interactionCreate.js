@@ -16,6 +16,7 @@ const BUTTON_HANDLERS = {
   ticket,
   giveaway,
   music,
+  voiceai: require('../commands/voiceai'),
   roles: require('../commands/roles'),
   poll: require('../commands/poll'),
   shop: require('../commands/shop'),

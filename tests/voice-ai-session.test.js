@@ -69,3 +69,23 @@ test('silence and non-owner audio never reach provider and bot move closes sessi
     assert.equal(f.service.active(guildId),false);assert.equal(calls,0);
   });
 });
+
+test('provider errors identify the failing stage safely and do not leak raw messages', async()=>{
+  await withSession(async f=>{
+    let seen; const submitted=new Promise(r=>seen=r);
+    api.transcribe=async()=>{seen();throw new api.ProviderError('http',429);};
+    await f.service.start({guild:f.guild,voice:{id:voiceId},channel:f.channel,ownerId,cfg:{}});
+    f.getConnection().receiver.speaking.emit('start',ownerId);f.getStream().end(Buffer.from('fake'));
+    await submitted;await new Promise(r=>setImmediate(r));
+    const result=JSON.stringify(f.messages);assert.match(result,/Groq transcription/);assert.match(result,/HTTP 429/);assert.match(result,/quota/i);assert.doesNotMatch(result,/microphone|secret/i);
+  });
+});
+
+test('stopping a session updates its privacy panel and removes controls and attachments', async()=>{
+  await withSession(async f=>{
+    const edits=[];const statusMessage={edit:async p=>{edits.push(p);}};
+    const s=await f.service.start({guild:f.guild,voice:{id:voiceId},channel:f.channel,ownerId,cfg:{},statusMessage});
+    assert.ok(f.service.isCurrent(guildId,s.id));f.service.stop(guildId);
+    assert.equal(f.service.isCurrent(guildId,s.id),false);assert.equal(edits.length,1);assert.match(JSON.stringify(edits[0]),/ENDED/);assert.deepEqual(edits[0].components,[]);assert.deepEqual(edits[0].attachments,[]);
+  });
+});

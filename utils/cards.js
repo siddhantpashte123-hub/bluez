@@ -708,4 +708,27 @@ async function ltcTransactionCard({ txid, amount, total, address, confirmations,
   return canvas.encode('png');
 }
 
-module.exports = { available, pingCard, rankCard, welcomeCard, leaderboardCard, profileCard, orderCard, serverCard, levelUpCard, botInfoCard, ltcPriceCard, coinFlipCard, featureCard, calculatorCard, invoiceCard, invoiceDetailedCard, ltcTransactionCard, quality };
+/** Decorative voice assistant banner; no user data or credentials. */
+async function voiceAiCard({ accent = '#715bf4' } = {}) {
+  if (!canvasLib) return null;
+  const canvas = canvasLib.createCanvas(1200, 420), ctx = canvas.getContext('2d');
+  const gradient = ctx.createLinearGradient(0, 0, 1200, 420);
+  gradient.addColorStop(0, '#080e21'); gradient.addColorStop(0.55, '#131b38'); gradient.addColorStop(1, '#101e33');
+  ctx.fillStyle = gradient; ctx.fillRect(0, 0, 1200, 420);
+  glow(ctx, 1000, 80, 340, `${accent}55`); glow(ctx, 100, 400, 240, 'rgba(0,220,255,0.12)');
+  roundRect(ctx, 20, 20, 1160, 380, 30); ctx.fillStyle = 'rgba(255,255,255,0.025)'; ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,0.12)'; ctx.lineWidth = 2; ctx.stroke();
+  ctx.fillStyle = '#96a9d1'; ctx.font = `16px "${FONT.semi}"`; ctx.fillText('GROQ  ×  ELEVENLABS', 70, 85);
+  ctx.fillStyle = '#ffffff'; ctx.font = `50px "${FONT.bold}"`; ctx.fillText('Voice Assistant', 70, 157);
+  ctx.fillStyle = '#b4c4e2'; ctx.font = `23px "${FONT.regular}"`; ctx.fillText('A conversation, made effortless.', 70, 199);
+  roundRect(ctx, 70, 246, 224, 52, 15); ctx.fillStyle = 'rgba(60,225,159,0.12)'; ctx.fill();
+  ctx.beginPath(); ctx.arc(94, 272, 5, 0, Math.PI * 2); ctx.fillStyle = '#61efb2'; ctx.fill();
+  ctx.fillStyle = '#9bf2c8'; ctx.font = `17px "${FONT.semi}"`; ctx.fillText('READY TO LISTEN', 110, 278);
+  ctx.fillStyle = '#849bc6'; ctx.font = `16px "${FONT.regular}"`; ctx.fillText('Only the session starter is heard.', 70, 351);
+  ctx.beginPath(); ctx.arc(936, 208, 125, 0, Math.PI * 2); ctx.fillStyle = 'rgba(96,120,244,0.10)'; ctx.fill();
+  ctx.beginPath(); ctx.arc(936, 208, 111, 0, Math.PI * 2); ctx.strokeStyle = 'rgba(140,164,255,0.35)'; ctx.lineWidth = 2; ctx.stroke();
+  const heights = [30, 54, 83, 123, 164, 123, 83, 54, 30];
+  heights.forEach((height, i) => { const x = 854 + i * 20; roundRect(ctx, x, 208 - height / 2, 10, height, 5); ctx.fillStyle = i % 2 ? '#a99aff' : '#79d2ff'; ctx.fill(); });
+  return canvas.encode('png');
+}
+
+module.exports = { available, pingCard, rankCard, welcomeCard, leaderboardCard, profileCard, orderCard, serverCard, levelUpCard, botInfoCard, ltcPriceCard, coinFlipCard, featureCard, calculatorCard, invoiceCard, invoiceDetailedCard, ltcTransactionCard, voiceAiCard, quality };

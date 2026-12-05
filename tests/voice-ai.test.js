@@ -40,10 +40,10 @@ test('provider failures do not expose response body or keys; audio is bounded', 
   const old=global.fetch;
   try {
     global.fetch=async()=>new Response('secret g-test', {status:401});
-    await assert.rejects(api.transcribe(cfg,Buffer.from('test')), e => /401/.test(e.message) && !e.message.includes('secret'));
+    await assert.rejects(api.transcribe(cfg,Buffer.from('test')), e => e instanceof api.ProviderError && e.status === 401 && !e.message.includes('secret'));
     global.fetch=async()=>new Response(Buffer.alloc(4_000_001));
-    await assert.rejects(api.speak(cfg,'hello'), /too large/);
-    global.fetch=async()=>Response.json({choices:[]}); await assert.rejects(api.respond(cfg,'hello',[]), /empty/);
+    await assert.rejects(api.speak(cfg,'hello'), e => e instanceof api.ProviderError && e.kind === 'too_large');
+    global.fetch=async()=>Response.json({choices:[]}); await assert.rejects(api.respond(cfg,'hello',[]), e => e instanceof api.ProviderError && e.kind === 'invalid');
   } finally { global.fetch=old; }
 });
 
@@ -60,23 +60,23 @@ test('env writer preserves unrelated settings, replaces token safely, and avoids
 });
 function fixture(opts={}) {
   let result, published=[], started=0, stopped=0, replied=0;
-  const channel={id:voiceId,type:ChannelType.GuildVoice,permissionsFor:()=>({has:()=>!opts.missingPerms}),send:async p=>{if(opts.noticeError)throw Error('missing');published.push(p);} };
+  const channel={id:voiceId,type:ChannelType.GuildVoice,permissionsFor:()=>({has:()=>!opts.missingPerms}),send:async p=>{if(opts.noticeError)throw Error('missing');published.push(p);return { edit:async edit=>{published.push(edit);if(opts.rejectImage && edit.files?.length) throw Error('attachments denied');} };} };
   const guild={id:guildId,members:{me:{voice:{channelId:voiceId}}}};
   const i={client:{user:{username:'Bot',displayAvatarURL:()=>null}},guild,guildId,user:{id:userId},isPrefix:!!opts.prefix, member:{voice:{channel:opts.noVoice?null:channel,channelId:opts.noVoice?null:voiceId}}, memberPermissions:{has:()=>!opts.denied},options:{getSubcommand:()=>opts.sub??'start'}, reply:async p=>{result=p;replied++;},editReply:async p=>{result=p;}};
   return {i,published,getResult:()=>result,getReplied:()=>replied,setStarted:()=>started++,getStarted:()=>started,setStopped:()=>stopped++,getStopped:()=>stopped};
 }
 async function mockCommand(fn, opts={}) {
-  const old={start:voice.start,stop:voice.stop,active:voice.active,config:api.configuration,get:db.get,guild:db.guild};
+  const old={start:voice.start,stop:voice.stop,active:voice.active,isCurrent:voice.isCurrent,config:api.configuration,get:db.get,guild:db.guild};
   const f=fixture(opts);
   try {
     db.get=()=>opts.saved247?{[guildId]:{}}:{}; db.guild=()=>({}); voice.active=()=>!!opts.active; api.configuration=()=>{if(opts.noKeys)throw Error('Configure API keys');return cfg;};
-    voice.start=async x=>{assert.equal(f.published.length,1,'disclosure before voice subscription');assert.equal(x.ownerId,userId);f.setStarted();}; voice.stop=()=>f.setStopped();
+    voice.start=async x=>{assert.equal(f.published.length,1,'disclosure before voice subscription');assert.equal(x.ownerId,userId);f.setStarted();return {id:'session123'};}; voice.isCurrent=()=>true; voice.stop=()=>f.setStopped();
     await fn(f);
-  } finally {voice.start=old.start;voice.stop=old.stop;voice.active=old.active;api.configuration=old.config;db.get=old.get;db.guild=old.guild;}
+  } finally {voice.start=old.start;voice.stop=old.stop;voice.active=old.active;voice.isCurrent=old.isCurrent;api.configuration=old.config;db.get=old.get;db.guild=old.guild;}
 }
 
 test('starting requires admin in voice channel and visibly announces provider disclosure before listening', async () => {
-  await mockCommand(async f=>{await cmd.execute(f.i);assert.equal(f.getStarted(),1);assert.match(f.published[0].content,/Groq/);assert.match(f.published[0].content,/ElevenLabs/);assert.deepEqual(f.published[0].allowedMentions,{parse:[]});assert.match(f.getResult().content,/active/);});
+  await mockCommand(async f=>{await cmd.execute(f.i);assert.equal(f.getStarted(),1);assert.match(JSON.stringify(f.published[0]),/Groq/);assert.match(JSON.stringify(f.published[0]),/ElevenLabs/);assert.deepEqual(f.published[0].allowedMentions,{parse:[]});assert.match(JSON.stringify(f.getResult()),/Voice AI Ready/); assert.match(JSON.stringify(f.published[1]),/Stop listening/);});
   for(const opts of [{prefix:true},{denied:true},{noVoice:true},{missingPerms:true},{noKeys:true},{saved247:true},{active:true},{noticeError:true}]) await mockCommand(async f=>{await cmd.execute(f.i);assert.equal(f.getStarted(),0,JSON.stringify(opts));},opts);
 });
 
@@ -101,4 +101,58 @@ test('music and 24/7 controls reject changes while voice AI is active', async ()
   const music=require('../commands/music'), keep=require('../commands/247vc'); let replies=[];
   const i={client:{user:{username:'Bot',displayAvatarURL:()=>null}},guild:{id:guildId},guildId,options:{getSubcommand:()=> 'play'},reply:async p=>replies.push(p)};
   try {await music.execute(i);await keep.execute(i);assert.equal(replies.length,2);for(const r of replies)assert.match(JSON.stringify(r),/Voice AI Active/);}finally{voice.active=old;}
+});
+
+test('voice diagnostics classify stages and HTTP failures without leaking provider text or secrets', async () => {
+  const { explain } = require('../utils/voice-ai-diagnostics');
+  for (const [status, keyword] of [[401,'key'],[403,'permissions'],[404,'voice'],[429,'quota'],[422,'rejected'],[503,'service']]) {
+    const d = explain('speech', new api.ProviderError('http', status)); assert.equal(d.label,'ElevenLabs speech'); assert.equal(d.code,`HTTP ${status}`); assert.match(d.hint,new RegExp(keyword,'i'));
+  }
+  const untrusted = explain('chat', new Error('Bearer top-secret microphone transcript'));
+  assert.equal(untrusted.label,'Groq answer'); assert.doesNotMatch(JSON.stringify(untrusted),/top-secret|microphone transcript/);
+  assert.match(explain('transcription',new api.ProviderError('network')).hint,/network|HTTPS/i);
+});
+
+test('diagnostic probe uses synthetic audio, checks each step, and fails closed with no secrets', async () => {
+  const probe = require('../utils/voice-ai-probe'); const calls=[];
+  const stub = { transcribe: async (_c,wav) => { calls.push('transcribe');assert.equal(wav.subarray(0,4).toString(),'RIFF');assert.equal(wav.length,96044);return ''; }, respond: async (_c,text,history) => { calls.push('chat');assert.match(text,/hello/i);assert.deepEqual(history,[]);return 'hello'; }, speak: async (_c,text) => { calls.push('speech');assert.equal(text,'Hello.');return Buffer.from('mp3'); } };
+  const ok = await probe.run(cfg,'ffmpeg',{client:stub,decode:async(_f,mp3)=>{calls.push('decode');assert.equal(mp3.toString(),'mp3');}});
+  assert.deepEqual(ok,{ok:true});assert.deepEqual(calls,['transcribe','chat','speech','decode']);
+  for (const stage of ['transcribe','respond','speak']) {
+    const bad = {...stub,[stage]:async()=>{throw new api.ProviderError('http',429);}};
+    const r = await probe.run(cfg,'ffmpeg',{client:bad,decode:async()=>{}});
+    assert.equal(r.ok,false);assert.equal(r.details.code,'HTTP 429');
+    assert.equal(r.details.label,stage==='transcribe'?'Groq transcription':stage==='respond'?'Groq answer':'ElevenLabs speech');
+  }
+  assert.equal((await probe.run(cfg,null,{client:stub})).details.label,'Audio playback');
+  const r=await probe.run(cfg,'ffmpeg',{client:stub,decode:async()=>{throw Error('secret token');}});assert.equal(r.details.label,'Audio playback');assert.doesNotMatch(JSON.stringify(r),/secret/);
+});
+
+test('voice control button rejects stale sessions and unauthorized users, with no public reply', async () => {
+  await mockCommand(async f => { f.i.customId='voiceai_stop_session123'; await cmd.handleButton(f.i); assert.equal(f.getStopped(),1); assert.equal(f.getResult().flags,64); },{active:true});
+  await mockCommand(async f => { f.i.customId='voiceai_stop_session123'; await cmd.handleButton(f.i); assert.equal(f.getStopped(),0);assert.match(JSON.stringify(f.getResult()),/Cannot Stop/); },{active:true,noVoice:true,denied:true});
+  await mockCommand(async f => { voice.isCurrent=()=>false; f.i.customId='voiceai_stop_old'; await cmd.handleButton(f.i); assert.equal(f.getStopped(),0);assert.match(JSON.stringify(f.getResult()),/Session Ended/); },{active:true});
+});
+
+test('voice assistant banner produces a PNG and its panel retains public privacy disclosure', async () => {
+  const ui=require('../utils/voice-ai-ui'), cards=require('../utils/cards');
+  const panel=ui.panel({ownerId:userId,state:'active'}).toJSON();assert.match(JSON.stringify(panel),/Groq/);assert.match(JSON.stringify(panel),/ElevenLabs/);assert.match(JSON.stringify(panel),/only/i);
+  if(!cards.available())return;
+  const image=await cards.voiceAiCard({accent:'#715bf4'});const png=require('pngjs').PNG.sync.read(image);assert.equal(png.width,1200);assert.equal(png.height,420);
+});
+
+test('diagnose is slash-only, admin-only, private and uses the configured provider pipeline', async () => {
+  const probe=require('../utils/voice-ai-probe'), oldRun=probe.run, oldFfmpeg=voice.ffmpegPath;
+  try {
+    let calls=0;probe.run=async(c,ff)=>{calls++;assert.equal(c.groq,'g-test');assert.equal(ff,'ffmpeg');return {ok:true};};voice.ffmpegPath=()=> 'ffmpeg';
+    await mockCommand(async f => { let deferred; f.i.deferReply=async p=>{deferred=p;}; await cmd.execute(f.i);assert.equal(deferred.flags,64);assert.match(JSON.stringify(f.getResult()),/checks passed/);assert.equal(calls,1); },{sub:'diagnose'});
+    await mockCommand(async f => { f.i.deferReply=async()=>assert.fail('should not run'); await cmd.execute(f.i);assert.equal(calls,1);assert.match(JSON.stringify(f.getResult()),/Please Wait/); },{sub:'diagnose'});
+    await mockCommand(async f => { f.i.deferReply=async()=>assert.fail('should not run'); await cmd.execute(f.i);assert.equal(calls,1);assert.match(JSON.stringify(f.getResult()),/Missing Permission/); },{sub:'diagnose',denied:true});
+    await mockCommand(async f => { f.i.deferReply=async()=>assert.fail('should not run'); await cmd.execute(f.i);assert.equal(calls,1);assert.match(JSON.stringify(f.getResult()),/Use Slash Command/); },{sub:'diagnose',prefix:true});
+  } finally {probe.run=oldRun;voice.ffmpegPath=oldFfmpeg;}
+});
+
+
+test('voice panel falls back to an embed and stop button when attachments are denied', async () => {
+  await mockCommand(async f=>{await cmd.execute(f.i);assert.equal(f.getStarted(),1);assert.match(JSON.stringify(f.getResult()),/Voice AI Ready/);assert.equal(f.published.length,3);assert.ok(f.published[1].files);assert.equal(f.published[2].files,undefined);assert.match(JSON.stringify(f.published[2]),/Stop listening/);},{rejectImage:true});
 });

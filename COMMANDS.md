@@ -388,6 +388,7 @@ Most commands also support the `!` prefix, for example `!calc 1+1`. Sensitive co
 | --- | --- |
 | `/voiceai start` | Start a voice AI session for your own speech (Manage Server, slash-only). |
 | `/voiceai stop` | Stop the voice AI session (participants in VC or admins, slash-only). |
+| `/voiceai diagnose` | Privately test the voice providers and FFmpeg using synthetic audio (Manage Server; API charges may apply). |
 
 ## /vouch
 
