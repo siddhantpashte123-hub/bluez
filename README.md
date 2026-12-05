@@ -100,9 +100,9 @@ chmod +x setup.sh
 
 Both scripts do the same thing, automatically:
 
-1. Check for **Node.js v20+** and silently install Node.js LTS if it is missing (Linux: package repository first, official nodejs.org binary as automatic fallback).
+1. Check for **Node.js v22.12+** and silently install Node.js LTS if it is missing (Linux: package repository first, official nodejs.org binary as automatic fallback).
 2. Run `npm install`.
-3. Ask: `Paste your Discord Bot Token:` and save it to `.env` as `DISCORD_TOKEN=...`.
+3. Ask for the Discord token and optionally Groq / ElevenLabs voice AI settings; save them to `.env` without overwriting existing settings.
 4. Install **PM2**, start the bot as `DiscordBot`, run `pm2 save`, and attempt to register auto-start on reboot when systemd is available.
 5. Print `✅ Bot is now running 24/7. Token saved. Done.`
 
@@ -265,6 +265,23 @@ A bot **cannot verify UPI payments**. Staff must check their own UPI app before 
 Settings and data of these features are stored in `data/*.json` (created automatically, not part of the Git repository — back up the `data/` folder).
 
 ---
+
+## 🎙️ Voice AI conversation
+
+The optional `/voiceai start` lets a **Manage Server** member talk to the bot in a normal voice channel. Speak, pause, and the bot answers aloud in the speaker's language, including Hindi/Hinglish. `/voiceai stop` stops the session; anyone in the same VC or a Manage Server member can stop it. This answers conversational questions—it does **not** execute Discord commands, access external tools, or make changes. Voice AI is slash-only.
+
+### Private setup
+
+During Linux `./setup.sh` or Windows `setup.bat`, choose the optional Voice AI setup and enter the **Groq API key**, **ElevenLabs API key** and an **ElevenLabs voice ID** from your account. Keys are entered without terminal echo and saved in `.env` (never paste them into Discord or chat). Both keys and a compatible multilingual ElevenLabs voice are required. Groq/ElevenLabs may charge usage or impose limits; Groq STT may bill a minimum duration even for short clips. For an existing install, run `node scripts/setup-voice.js` on the VPS after updating, then `pm2 restart DiscordBot --update-env`. This script preserves the bot token and other `.env` values. Restrict access to `.env`.
+
+Defaults are Groq `whisper-large-v3-turbo` for speech-to-text and `llama-3.3-70b-versatile` for answers, plus ElevenLabs `eleven_multilingual_v2` for TTS; optional model overrides are documented in `.env.example`. Model/voice availability depends on your accounts. The VPS needs Node 22.12+, FFmpeg, working voice networking and outbound HTTPS access to `api.groq.com` and `api.elevenlabs.io`. The bot needs View Channel, Connect and Speak, plus permission to post the disclosure in the VC's text chat.
+
+### Privacy and limits
+
+- The bot announces the session in the voice channel's text chat **before** listening. Only the person who starts the session is subscribed to and transcribed; other members' audio is not sent to providers, though others can hear the spoken answers. The starter consents to their voice being processed by starting the session.
+- Speech clips are sent to Groq for transcription, transcript text to Groq for the answer, and answer text to ElevenLabs for speech. Providers' own retention and billing policies apply. No audio or transcript is intentionally saved on disk; up to three recent exchanges are kept in memory during the session and cleared on stop.
+- Stop when the starter leaves VC, bot is disconnected/moved/server-muted or deafened, `/voiceai stop` is used, after 30 minutes, or after 30 responses. Sessions do not restart automatically. Only one clip at a time is processed; clips are at most 15 seconds, with a short cooldown. Up to three server sessions run per bot process.
+- The assistant needs exclusive voice use: stop `/music` and `/247 vc` before starting it, and stop voice AI before using those features. Normal voice channels only, not Stage. Audio recognition can be imperfect; avoid sharing sensitive information, and independently verify important answers. If a provider or playback fails, check credentials, quota, FFmpeg and networking; no automatic retry is guaranteed.
 
 ## 🔎 Litecoin transaction check
 

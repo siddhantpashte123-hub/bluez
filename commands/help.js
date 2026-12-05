@@ -150,6 +150,7 @@ const CATEGORIES = [
     commands: [
       ['/247 vc join <voice_channel>', 'Join a voice channel and stay connected 24/7.'],
       ['/247 vc stop', 'Leave the voice channel and turn 24/7 mode off.'],
+      ['/voiceai start | stop', '🎙️ Start or stop a consent-based Groq and ElevenLabs voice conversation.'],
     ],
   },
   {

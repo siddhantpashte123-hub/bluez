@@ -17,7 +17,7 @@ cd /d "%~dp0"
 
 set "APP_NAME=DiscordBot"
 set "NODE_VERSION=v22.22.3"
-set "MIN_NODE_MAJOR=20"
+set "MIN_NODE_MAJOR=22"
 
 echo.
 echo  ==============================================
@@ -28,7 +28,7 @@ echo.
 :: ------------------------------------------------------------------
 :: 1. Node.js
 :: ------------------------------------------------------------------
-echo [1/4] Checking Node.js (v%MIN_NODE_MAJOR%+ required)...
+echo [1/4] Checking Node.js (v22.12+ required)...
 call :detect_node
 if "%NODE_OK%"=="1" goto node_ready
 
@@ -93,11 +93,17 @@ set "TOKEN=%TOKEN: =%"
 if not defined TOKEN goto ask_token
 set "TOKEN=%TOKEN:"=%"
 if not defined TOKEN goto ask_token
-> ".env" echo DISCORD_TOKEN=%TOKEN%
+node scripts\env-save.js
+if errorlevel 1 goto fail
 set "TOKEN="
 echo       Token saved to .env
 
 :token_done
+
+:: Optional voice AI credentials are entered without echo.
+echo.
+node scripts\setup-voice.js
+if errorlevel 1 echo       [!] Voice AI settings were not changed; rerun node scripts\setup-voice.js later.
 
 :: ------------------------------------------------------------------
 :: 4. PM2  (24/7 uptime + auto-start on reboot)
@@ -138,7 +144,8 @@ set "NODE_MAJOR="
 for /f "tokens=1 delims=." %%v in ('node -v 2^>nul') do set "NODE_MAJOR=%%v"
 if not defined NODE_MAJOR exit /b 0
 set "NODE_MAJOR=%NODE_MAJOR:v=%"
-if %NODE_MAJOR% GEQ %MIN_NODE_MAJOR% set "NODE_OK=1"
+node -e "const [a,b]=process.versions.node.split('.').map(Number);process.exit(Math.max(0,Math.sign(2212-(a*100+b))))" >nul 2>&1
+if not errorlevel 1 set "NODE_OK=1"
 exit /b 0
 
 :elevate

@@ -15,7 +15,7 @@ set -u
 
 APP_NAME="DiscordBot"
 NODE_SETUP_MAJOR="22"   # LTS line installed when Node.js is missing/too old
-MIN_NODE_MAJOR=20
+MIN_NODE_MAJOR=22
 
 cd "$(dirname "$(readlink -f "$0")")" || exit 1
 
@@ -66,7 +66,11 @@ download() {
   fi
 }
 
-node_ok() { hash -r; [ "$(node_major)" -ge "$MIN_NODE_MAJOR" ] 2>/dev/null; }
+node_ok() {
+  hash -r
+  command -v node >/dev/null 2>&1 || return 1
+  node -e 'const [major, minor] = process.versions.node.split(".").map(Number); process.exit(major > 22 || (major === 22 && minor >= 12) ? 0 : 1)' >/dev/null 2>&1
+}
 
 # ---- Method A: NodeSource repository ----
 install_node_repo() {
@@ -159,11 +163,11 @@ install_node_binary() {
 # A previous run may have installed Node.js into the home directory already.
 [ -x "$HOME/.local/node/bin/node" ] && export PATH="$HOME/.local/node/bin:$PATH"
 
-info "Checking Node.js (v${MIN_NODE_MAJOR}+ required)..."
+info "Checking Node.js (v22.12+ required)..."
 if node_ok; then
   ok "Node.js $(node -v) found."
 else
-  warn "Node.js v${MIN_NODE_MAJOR}+ not found. Installing Node.js ${NODE_SETUP_MAJOR} LTS silently..."
+  warn "Node.js v22.12+ not found. Installing Node.js ${NODE_SETUP_MAJOR} LTS silently..."
   if install_node_repo; then
     :
   else
@@ -214,19 +218,23 @@ case "$KEEP" in
   *)
     TOKEN=""
     while [ -z "$TOKEN" ]; do
-      read -r -p "Paste your Discord Bot Token: " TOKEN || die "No token provided."
+      read -r -s -p "Paste your Discord Bot Token (hidden): " TOKEN || die "No token provided."
+      printf "\n"
       TOKEN="$(printf '%s' "$TOKEN" | tr -d '[:space:]"'"'")"   # strip spaces / quotes
       [ -z "$TOKEN" ] && warn "The token cannot be empty."
     done
-    ( umask 077; printf 'DISCORD_TOKEN=%s\n' "$TOKEN" > .env )
-    chmod 600 .env
+    TOKEN="$TOKEN" node scripts/env-save.js || die "Could not save token to .env."
     unset TOKEN
     ok "Token saved to .env"
     ;;
 esac
 
 # ------------------------------------------------------------------
-# 4. PM2  (24/7 uptime + auto-start on reboot)
+# 4. Optional voice AI credentials (hidden and stored privately)
+info "Optional voice AI setup"
+node scripts/setup-voice.js || warn "Voice AI settings were not changed. You can rerun node scripts/setup-voice.js later."
+
+# 5. PM2  (24/7 uptime + auto-start on reboot)
 # ------------------------------------------------------------------
 info "Installing PM2..."
 if ! command -v pm2 >/dev/null 2>&1; then

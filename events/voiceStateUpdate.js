@@ -11,6 +11,7 @@ module.exports = {
   name: Events.VoiceStateUpdate,
 
   async execute(oldState, newState) {
+    require('../utils/voice-ai').voiceState(oldState, newState);
     const client = newState.client;
     if (newState.id !== client.user.id) return; // only care about the bot itself
 

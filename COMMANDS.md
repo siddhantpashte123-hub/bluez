@@ -382,6 +382,13 @@ Most commands also support the `!` prefix, for example `!calc 1+1`. Sensitive co
 | --- | --- |
 | `/userinfo [user]` | 🪪 Show information about a member. |
 
+## /voiceai
+
+| Command | Description |
+| --- | --- |
+| `/voiceai start` | Start a voice AI session for your own speech (Manage Server, slash-only). |
+| `/voiceai stop` | Stop the voice AI session (participants in VC or admins, slash-only). |
+
 ## /vouch
 
 | Command | Description |
