@@ -589,6 +589,7 @@ module.exports = {
 
   async execute(interaction) {
     const sub = interaction.options.getSubcommand();
+    if (require('../utils/voice-ai').active(interaction.guildId)) return interaction.reply(ephemeral(embeds.warn(interaction, 'Voice AI Active', 'Stop `/voiceai` before using music.')));
 
     if (sub === 'volume') {
       const queue = await requireQueue(interaction, { needSong: false });
@@ -654,6 +655,8 @@ module.exports = {
       return interaction.editReply({ embeds: [embeds.error(interaction, 'Song Not Found', text)] });
     }
 
+    // Voice AI may have started while the track was resolving.
+    if (require('../utils/voice-ai').active(interaction.guildId)) return interaction.editReply({ embeds: [embeds.warn(interaction, 'Voice AI Active', 'Stop `/voiceai` before using music.')] });
     // 2. Connect (or reuse the current queue).
     queue = queues.get(interaction.guildId);
     if (!queue) {

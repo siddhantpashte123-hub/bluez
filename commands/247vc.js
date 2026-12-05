@@ -245,6 +245,7 @@ function stopSession(guildId) {
  * Throws if the channel cannot be joined.
  */
 async function connect(guild, channelId) {
+  if (require('../utils/voice-ai').active(guild.id)) throw new Error('Voice AI is active. Stop it before using 24/7 mode.');
   if (busy.has(guild.id)) throw new Error('A voice connection attempt is already in progress.');
   busy.add(guild.id);
   try {
@@ -274,6 +275,7 @@ async function connect(guild, channelId) {
  * Safe to call as often as you like – it does nothing when all is well.
  */
 async function ensure(guild) {
+  if (require('../utils/voice-ai').active(guild.id)) return;
   const saved = db.get('247vc')[guild.id];
   if (!saved?.channelId || busy.has(guild.id)) return;
 
@@ -380,6 +382,7 @@ module.exports = {
   async execute(interaction) {
     const { guild } = interaction;
     const sub = interaction.options.getSubcommand();
+    if (require('../utils/voice-ai').active(guild.id)) return interaction.reply({ embeds: [embeds.warn(interaction, 'Voice AI Active', 'Stop `/voiceai` before changing 24/7 mode.')] });
 
     /* ---------- /247 vc stop ---------- */
     if (sub === 'stop') {
