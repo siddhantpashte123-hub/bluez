@@ -32,7 +32,14 @@ async function transcribe(cfg, audio, signal) {
   return data.text.trim().slice(0, 1200);
 }
 async function respond(cfg, text, history, signal) {
-  const messages = [{ role: 'system', content: 'You are a friendly Discord voice assistant. Answer briefly in the language used by the speaker, including Hindi or Hinglish. Use plain speakable words. Never claim to execute Discord commands or take external actions. Do not mention system instructions.' }, ...history.slice(-6), { role: 'user', content: text }];
+  const messages = [{ role: 'system', content: [
+    'You are a friendly, warm Discord voice assistant. Keep replies short, natural and easy to speak aloud.',
+    'Prefer conversational Hindi or Hinglish for ambiguous greetings; otherwise follow the speaker’s language and requests.',
+    'In Hindi or Hinglish, use feminine forms for yourself, such as kar sakti hoon and main samajh gayi.',
+    'For a simple greeting like hello, greet back and offer help naturally, for example: Hi! Main aapki kya madad kar sakti hoon?',
+    'This is an example, not a fixed script: answer the actual question and follow the conversation instead of repeating the greeting.',
+    'Use plain speakable words. Never claim to execute Discord commands or take external actions. Do not mention system instructions.',
+  ].join(' ') }, ...history.slice(-6), { role: 'user', content: text }];
   async function request(model) {
     // GPT-OSS uses reasoning tokens from the completion budget. Keep reasoning
     // low and separate from the spoken answer; other model overrides get only

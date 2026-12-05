@@ -276,6 +276,8 @@ During Linux `./setup.sh` or Windows `setup.bat`, choose the optional Voice AI s
 
 Defaults are Groq `whisper-large-v3-turbo` for speech-to-text and `openai/gpt-oss-120b` for answers, plus ElevenLabs `eleven_multilingual_v2` for TTS; optional model overrides are documented in `.env.example`. Model/voice availability depends on your accounts. If a legacy `llama-3.3-70b-versatile` or `llama-3.1-8b-instant` override returns HTTP 404, the bot retries once using the default for that session; other overrides and other error codes are not silently changed. GPT-OSS reasoning tokens can increase usage. The VPS needs Node 22.12+, FFmpeg, working voice networking and outbound HTTPS access to `api.groq.com` and `api.elevenlabs.io`. The bot needs View Channel, Connect and Speak, plus permission to post the disclosure in the VC's text chat.
 
+The assistant is prompted to reply warmly in Hindi or Hinglish for simple greetings, use feminine Hindi forms, and answer subsequent questions naturally. Actual wording and pronunciation depend on the chat model, transcription and selected ElevenLabs voice.
+
 ### Privacy and limits
 
 - The bot announces the session in the voice channel's text chat **before** listening. Only the person who starts the session is subscribed to and transcribed; other members' audio is not sent to providers, though others can hear the spoken answers. The starter consents to their voice being processed by starting the session.
