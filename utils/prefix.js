@@ -141,7 +141,7 @@ async function parseOptions(options, tokens, message, path) {
     }
   } else {
     // In order. The last required text option is "greedy" and takes what is left.
-    const greedy = options.findLast((o) => o.required && o.type === T.String && !o.choices) ?? null;
+    const greedy = options.findLast((o) => o.required && o.type === T.String && !o.choices) ?? (path === 'embed' ? options.find((o) => o.name === 'description') : null) ?? null;
     const queue = [...tokens];
     for (let i = 0; i < options.length && queue.length; i++) {
       const option = options[i];
