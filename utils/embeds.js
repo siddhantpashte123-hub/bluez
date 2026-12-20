@@ -26,12 +26,13 @@ const COLORS = {
  * or in a server the bot is in). `fallback` is shown when the custom
  * emoji cannot be found, so the bot never prints broken ":name:" text.
  *
- * To add more: upload the emoji, copy its ID, add a line here, then use
- * it anywhere with  embeds.e('key').
+ * Matching application emoji names are resolved even if their IDs changed.
+ * To add more, add a name, optional legacy ID and fallback, then use embeds.e('key').
  */
 const EMOJIS = {
   tick: { id: '1570032627766001785', name: '381213tick', fallback: '✅' },
   caution: { id: '1570032630068412566', name: '315979dealwithcaution', fallback: '⚠️' },
+  ticket: { name: '148365ticketnitro', fallback: '🎫' },
   gift: { id: '1570032634736939129', name: '999108giftingluminary', fallback: '🎁' },
   giftLegend: { id: '1570032632316563558', name: '493187giftinglegend', fallback: '🎁' },
   bow: { id: '1570031909273346078', name: 'Screenshot20261109181001', fallback: '🎀' },
@@ -48,13 +49,15 @@ const resolved = Object.fromEntries(Object.entries(EMOJIS).map(([key, v]) => [ke
  * Get an emoji for use in embed text or on a button.
  * Returns "<:name:id>" (or "<a:name:id>") when available, else the unicode fallback.
  */
-function e(key) {
-  return resolved[key] ?? '';
+function e(key, fallback) {
+  const value = resolved[key];
+  return value && value !== EMOJIS[key]?.fallback ? value : (fallback ?? value ?? '');
 }
 
 /**
  * Look up every custom emoji once at startup (called from events/ready.js).
- * Checks the application's own emojis first, then the servers the bot is in.
+ * Checks the application's own emoji ID, then its exact name, then the legacy
+ * ID in server caches. Never match by server emoji name (names are untrusted).
  */
 async function loadEmojis(client) {
   let appEmojis = null;
@@ -66,12 +69,18 @@ async function loadEmojis(client) {
 
   const missing = [];
   for (const [key, def] of Object.entries(EMOJIS)) {
-    const found = appEmojis?.get(def.id) ?? client.emojis.cache.get(def.id);
+    const usable = (emoji) => emoji && typeof emoji.id === 'string' && typeof emoji.name === 'string' && emoji.available !== false;
+    const byId = def.id && appEmojis?.get(def.id);
+    const matches = appEmojis ? [...appEmojis.values()].filter((emoji) => usable(emoji) && emoji.name?.toLowerCase() === def.name.toLowerCase()) : [];
+    // Refuse ambiguous name matches rather than selecting an arbitrary emoji.
+    const byName = matches.length === 1 ? matches[0] : null;
+    const guildEmoji = def.id && client.emojis?.cache?.get(def.id);
+    const found = (usable(byId) && byId) || byName || (usable(guildEmoji) && guildEmoji);
     if (found) {
       resolved[key] = `<${found.animated ? 'a' : ''}:${found.name}:${found.id}>`;
     } else {
       resolved[key] = def.fallback;
-      missing.push(`${def.name} (${def.id})`);
+      missing.push(`${def.name}${def.id ? ` (${def.id})` : ''}`);
     }
   }
 
@@ -79,7 +88,7 @@ async function loadEmojis(client) {
   console.log(`✅ Custom emojis loaded: ${total - missing.length}/${total}.`);
   if (missing.length) {
     console.warn(`[Emojis] Not found, using normal emojis instead: ${missing.join(', ')}`);
-    console.warn('[Emojis] Upload them under Developer Portal → your app → Emojis (of THIS bot), or check the IDs in utils/embeds.js.');
+    console.warn('[Emojis] Upload them under Developer Portal → Emojis for THIS bot using the exact names above, then restart.');
   }
 }
 

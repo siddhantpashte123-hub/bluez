@@ -24,6 +24,7 @@ const {
   SeparatorBuilder,
   SeparatorSpacingSize,
   StringSelectMenuBuilder,
+  parseEmoji,
 } = require('discord.js');
 const embeds = require('../utils/embeds');
 
@@ -53,6 +54,7 @@ const CATEGORIES = [
   },
   {
     emoji: '🚨',
+    customEmoji: 'caution',
     name: 'Protection',
     color: embeds.COLORS.pink,
     blurb: 'Automod, logs and raid protection.',
@@ -70,6 +72,7 @@ const CATEGORIES = [
   },
   {
     emoji: '👋',
+    customEmoji: 'bow',
     name: 'Welcome & Roles',
     color: embeds.COLORS.green,
     blurb: 'Greet members and hand out roles.',
@@ -83,6 +86,7 @@ const CATEGORIES = [
   },
   {
     emoji: '⭐',
+    customEmoji: 'boostGem15',
     name: 'Levels & Economy',
     color: embeds.COLORS.gold,
     blurb: 'XP for chatting and server coins.',
@@ -195,6 +199,7 @@ const CATEGORIES = [
   },
   {
     emoji: '🎁',
+    customEmoji: 'gift',
     name: 'Giveaways',
     color: embeds.COLORS.green,
     blurb: 'Give prizes away with one button.',
@@ -207,6 +212,7 @@ const CATEGORIES = [
   },
   {
     emoji: '🎫',
+    customEmoji: 'ticket',
     name: 'Tickets',
     color: embeds.COLORS.blurple,
     blurb: 'Private support channels at the click of a button.',
@@ -234,6 +240,12 @@ const COMMAND_COUNT = CATEGORIES.reduce((sum, c) => sum + c.commands.length, 0);
 const text = (content) => new TextDisplayBuilder().setContent(content);
 const line = (large = false) => new SeparatorBuilder().setDivider(true).setSpacing(large ? SeparatorSpacingSize.Large : SeparatorSpacingSize.Small);
 
+// Use a meaningful application emoji where one is available; keep the category's
+// original Unicode icon if it is missing or unconfigured.
+function categoryEmoji(category) {
+  return category.customEmoji ? embeds.e(category.customEmoji, category.emoji) : category.emoji;
+}
+
 /** Dropdown with every category. */
 function categoryMenu(page, disabled) {
   return new ActionRowBuilder().addComponents(
@@ -243,7 +255,7 @@ function categoryMenu(page, disabled) {
       .setDisabled(disabled)
       .addOptions(
         { label: 'Home', value: '0', emoji: '🏠', description: 'Overview of everything', default: page === 0 },
-        ...CATEGORIES.map((c, i) => ({ label: c.name, value: `${i + 1}`, emoji: c.emoji, description: `${c.commands.length} entries • ${c.blurb}`.slice(0, 100), default: page === i + 1 })),
+        ...CATEGORIES.map((c, i) => ({ label: c.name, value: `${i + 1}`, emoji: parseEmoji(categoryEmoji(c)), description: `${c.commands.length} entries • ${c.blurb}`.slice(0, 100), default: page === i + 1 })),
       ),
   );
 }
@@ -273,7 +285,7 @@ function card(interaction, page, disabled = false) {
     // Two category names per line keeps every category visible without a tall card.
     const categoryLines = [];
     for (let i = 0; i < CATEGORIES.length; i += 2) {
-      categoryLines.push(CATEGORIES.slice(i, i + 2).map((c) => `${c.emoji} **${c.name}**`).join('　•　'));
+      categoryLines.push(CATEGORIES.slice(i, i + 2).map((c) => `${categoryEmoji(c)} **${c.name}**`).join('　•　'));
     }
     container
       .setAccentColor(color)
@@ -299,7 +311,7 @@ function card(interaction, page, disabled = false) {
     const category = CATEGORIES[page - 1];
     container
       .setAccentColor(category.color)
-      .addTextDisplayComponents(text(`## ${category.emoji} ${category.name} ${embeds.e('boostShine')}\n-# ${category.blurb}`))
+      .addTextDisplayComponents(text(`## ${categoryEmoji(category)} ${category.name} ${embeds.e('boostShine')}\n-# ${category.blurb}`))
       .addSeparatorComponents(line())
       .addTextDisplayComponents(text(category.commands.map(([usage, info]) => `${embeds.e('tick')} **\`${usage}\`**\n> ${info}`).join('\n')));
   }
@@ -331,7 +343,7 @@ function pageEmbed(interaction, page) {
         'Use the buttons below to browse the categories.\n' +
         'Use slash commands or the prefix `!` — e.g. `/calc` or `!calc 2+2`. Private actions are slash-only.\n\u200b',
       fields: [
-        ...CATEGORIES.map((c, i) => ({ name: `${c.emoji} ${c.name}`, value: `${c.blurb}\n\`Page ${i + 2}\` • ${c.commands.length} commands`, inline: true })),
+        ...CATEGORIES.map((c, i) => ({ name: `${categoryEmoji(c)} ${c.name}`, value: `${c.blurb}\n\`Page ${i + 2}\` • ${c.commands.length} commands`, inline: true })),
         { name: '📈 Stats', value: `**${COMMAND_COUNT}** commands\n**${interaction.client.guilds.cache.size}** servers`, inline: true },
         { name: `${embeds.e('nitro')} Support Server`, value: `Need help or found a bug? Join us: **[dsc.gg/bluehost](${SUPPORT_URL})**` },
       ],
@@ -341,8 +353,8 @@ function pageEmbed(interaction, page) {
   const category = CATEGORIES[page - 1];
   return embeds.make(interaction, {
     color: category.color,
-    title: `${category.emoji} ${category.name} Commands`,
-    description: `*${category.blurb}*\n\n${category.commands.map(([usage, info]) => `${category.emoji} **\`${usage}\`**\n┗ ${info}`).join('\n\n')}`,
+    title: `${categoryEmoji(category)} ${category.name} Commands`,
+    description: `*${category.blurb}*\n\n${category.commands.map(([usage, info]) => `${categoryEmoji(category)} **\`${usage}\`**\n┗ ${info}`).join('\n\n')}`,
     footer: `Page ${page + 1}/${TOTAL_PAGES}`,
   });
 }
