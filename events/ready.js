@@ -6,7 +6,8 @@
  *   3. Starts invite tracking
  *   4. Rejoins every saved 24/7 voice channel + starts the watchdog
  */
-const { Events, Routes, ActivityType } = require('discord.js');
+const { Events, Routes } = require('discord.js');
+const presence = require('../utils/bot-presence');
 const embeds = require('../utils/embeds');
 const { syncInvites } = require('../commands/invites');
 const voice247 = require('../commands/247vc');
@@ -63,7 +64,7 @@ module.exports = {
 
     /* ---- 2. Presence ---- */
     try {
-      client.user.setPresence({ activities: [{ name: '/help or !help • 24/7 online', type: ActivityType.Watching }], status: 'online' });
+      presence.apply(client, presence.load());
     } catch (err) {
       console.error('[Ready] Could not set presence:', err.message);
     }

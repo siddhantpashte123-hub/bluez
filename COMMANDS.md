@@ -77,6 +77,14 @@ Most commands also support the `!` prefix, for example `!calc 1+1`. Sensitive co
 | `/birthday list` | 📜 Upcoming birthdays. |
 | `/birthday channel <channel>` | ⚙️ Choose where birthdays are announced (admins). |
 
+## /botstatus
+
+| Command | Description |
+| --- | --- |
+| `/botstatus set [status] [activity] [text]` | Bot application owner only: change the bot-wide status or activity privately. |
+| `/botstatus show` | Bot application owner only: show saved status privately. |
+| `/botstatus reset` | Bot application owner only: restore defaults. |
+
 ## /branding
 
 | Command | Description |
@@ -122,7 +130,7 @@ Most commands also support the `!` prefix, for example `!calc 1+1`. Sensitive co
 
 | Command | Description |
 | --- | --- |
-| `/embed <title> <description> [color] [image] [thumbnail] [footer] [channel]` | 📝 Send a custom embed / announcement. |
+| `/embed [title] [description] [color] [image] [thumbnail] [footer] [channel]` | 📝 Open the private button builder, or send an embed directly using title or description. |
 
 ## /faq
 

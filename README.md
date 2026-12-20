@@ -266,6 +266,11 @@ Settings and data of these features are stored in `data/*.json` (created automat
 
 ---
 
+## 🎛️ Bot status and embed builder
+
+- `/botstatus set status:idle activity:watching text:Your text` changes the **bot-wide** presence (all servers). Status options are online, idle, dnd and invisible; activity options are playing, watching, listening, competing and none. Use `/botstatus show` to see saved values and `/botstatus reset` for defaults. Only the Discord application owner (or owning team's owner) can use this slash-only command; server administrators cannot change the status merely by owning a server. Settings persist in `data/bot-presence.json` across restarts. Discord controls exactly how presence appears.
+- `/embed` without title or description opens a private preview with Title, Description, Color, Image, Thumbnail, JSON, Save and Exit buttons. Choose optional `channel` first to post elsewhere. The builder expires after 5 minutes idle or 10 minutes total and is discarded on restart. No embed is sent until Save; Exit discards it. Manage Messages is required in the source and destination, along with View Channel and Send Messages in the destination. The bot needs View Channel, Send Messages and Embed Links there. JSON replaces the current draft and supports a single embed object (or `{"embeds":[{...}]}`) with title, description, color, image, thumbnail, footer and fields, not arbitrary message content. Image URLs must be HTTPS. Mentions do not ping. `/embed` with a title or description retains direct sending; `!embed` also supports direct sending, while the private builder is slash-only.
+
 ## 🎙️ Voice AI conversation
 
 The optional `/voiceai start` lets a **Manage Server** member talk to the bot in a normal voice channel. Speak, pause, and the bot answers aloud in Hindi. Speech recognition is configured for Hindi, so other input languages may be less accurate. `/voiceai stop` stops the session; anyone in the same VC or a Manage Server member can stop it. This answers conversational questions—it does **not** execute Discord commands, access external tools, or make changes. Voice AI is slash-only.
