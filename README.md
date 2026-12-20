@@ -343,11 +343,11 @@ Every command works as a slash command **and** with the prefix `!`:
 
 ## 😀 Custom emojis
 
-The bot uses five custom emojis (tick, caution, two gifts, bow). Their IDs are listed at the top of `utils/embeds.js`.
+The bot resolves the known names in `utils/embeds.js` from **Developer Portal → your application → Emojis** for the same application whose token the bot uses. Upload emojis with those exact names (case-insensitive), then restart the bot. New application IDs are picked up automatically by name, including animated emojis; legacy IDs in the bot's server emoji cache are also supported. Discord permissions and emoji availability still apply.
 
-- Upload them under **Developer Portal → your application → Emojis**, for the **same application** whose token the bot uses. Emojis from a server the bot is in also work.
-- On startup the log shows `Custom emojis loaded: 5/5`. Any emoji that cannot be found is replaced by a normal emoji (✅ ⚠️ 🎁 🎀), so nothing breaks.
-- To add or change one, edit the `EMOJIS` list in `utils/embeds.js` and use it in code with `embeds.e('key')`.
+- Startup logs show `Custom emojis loaded: N/10` and list any names not found. Missing emojis fall back to Unicode. If application emoji fetching fails, check the bot token and Discord access; do not share the token or `.env`.
+- Only the named emojis mapped in `utils/embeds.js` are automatically used. The help menu uses suitable mapped application emojis for selected categories; others retain Unicode icons. To add another icon, extend the mapping and use `embeds.e('key')` in code.
+- Ambiguous duplicate application names are not chosen arbitrarily. Existing messages are not rewritten; run `/help` again after restarting.
 
 ## 📝 Good to know
 
